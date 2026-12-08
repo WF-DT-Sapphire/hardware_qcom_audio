@@ -803,6 +803,14 @@ int AudioExtn::karaoke_close(){
 int AudioExtn::audio_extn_hidl_init() {
 
     int num_threads = 32;
+#ifdef AGM_HIDL_ENABLED
+    sp<AGM> agm_service = new AGM();
+    if (!agm_service->is_agm_initialized()) {
+        AHAL_ERR("Could not initialize AGM; PAL requires the AGM service");
+        return -ENODEV;
+    }
+#endif
+
 #ifdef PAL_HIDL_ENABLED
    /* register audio PAL HIDL */
     sp<IPAL> service = new PAL();
@@ -821,17 +829,12 @@ int AudioExtn::audio_extn_hidl_init() {
 
 #ifdef AGM_HIDL_ENABLED
     /* register AGM HIDL */
-    sp<IAGM> agm_service = new AGM();
-    AGM *temp = static_cast<AGM *>(agm_service.get());
     configureRpcThreadpool(num_threads, false /*callerWillJoin*/);
-    if (temp->is_agm_initialized()) {
-        if(android::OK != agm_service->registerAsService()) {
-            AHAL_ERR("Could not register AGM service");
-            return -EINVAL;
-        } else {
-            AHAL_DBG("successfully registered AGM service");
-        }
+    if (android::OK != agm_service->registerAsService()) {
+        AHAL_ERR("Could not register AGM service");
+        return -EINVAL;
     }
+    AHAL_DBG("successfully registered AGM service");
 #endif
     /* to register other hidls */
     sServicesRegistered = true;
